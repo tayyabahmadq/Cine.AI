@@ -281,13 +281,16 @@ Cine.AI/
 │   │   ├── posters/*.svg            166 procedurally generated posters
 │   │   ├── favicon.svg
 │   │   └── og-image.svg             social share card
+│   ├── _headers                     CDN cache + security headers
 │   ├── robots.txt
 │   └── sitemap.xml
 ├── data/
 │   ├── catalog.json                 generated source of truth (166 titles)
 │   └── new_titles.py                66 curated directory additions
+├── .github/workflows/deploy.yml     verify + deploy to Cloudflare Pages
 ├── tools/
-│   └── build_catalog.py             merge + normalize + studio enrichment
+│   ├── build_catalog.py             merge + normalize + studio enrichment
+│   └── verify_site.py               CI validation of JSON, posters, RMSE
 ├── pipeline/
 │   └── build_artifacts.py           TF-IDF → cosine → SGD → RMSE → JSON/SVG
 ├── cineai/                          original Python engine (CLI/reference)
@@ -339,32 +342,50 @@ python cli.py stats
 
 ---
 
-## ☁️ Deploy to Cloudflare Pages
+## ☁️ Deploy & CI/CD
 
-**One-time:**
+This is a **static site**: there is no build step, no Worker entry point and no server. `public/` is the deployment output and it is fully committed — that is the entire deployment.
+
+### Option 1 — GitHub Actions (recommended)
+
+`.github/workflows/deploy.yml` runs on every push to `main`:
+
+1. **Verify job** — `python tools/verify_site.py` checks JSON validity, poster references, top‑K integrity and that the latent model beats the baseline; `node --check public/app.js` checks the frontend.
+2. **Deploy job** — uploads `public/` with `wrangler pages deploy`.
+
+Add two repository secrets (**Settings → Secrets and variables → Actions → New repository secret**):
+
+| Secret | Where to get it |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard → **My Profile → API Tokens** → *Edit Cloudflare Workers* (or create a token with **Account:Cloudflare Pages:Edit**) |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard URL, or **Workers & Pages → Account ID** in the right sidebar |
+
+Then push. If the secrets are absent, the verify job still runs and the deploy step prints a clear skip warning instead of failing.
+
+### Option 2 — Deploy from your terminal
 
 ```powershell
 npm install -g wrangler
 npx wrangler login
-```
-
-**Deploy:**
-
-```powershell
 npx wrangler pages deploy public --project-name cine-ai
 ```
 
-`wrangler.toml` already declares `pages_build_output_dir = "public"`, so a Git-connected Pages project can also auto-deploy on every push with **no build command required** (the artifacts are committed).
+### Option 3 — Cloudflare Git integration
+
+If you connect this repo inside Cloudflare Pages, use **exactly** these settings:
 
 | Setting | Value |
 |---|---|
-| Framework preset | *None / static* |
-| Build command | *(optional)* `python tools/build_catalog.py && python pipeline/build_artifacts.py` |
+| Framework preset | **None** |
+| Build command | **empty** |
+| **Deploy command** | **empty** ⚠️ |
 | Build output directory | `public` |
 | Root directory | `/` |
-| Environment variables | **none** |
+| Environment variables | none |
 
-> No Python runtime, no Worker, no secrets, no database. If a file exists on the CDN, the app works.
+> ⚠️ A deploy command of `npx wrangler deploy` causes **`Missing entry-point to Worker script or to assets directory`**. That command is for Workers, not Pages, and looks for `./dist`. Clear it, or disconnect the Git integration and use Option 1. Do not run both pipelines at once.
+
+`wrangler.toml` declares `pages_build_output_dir = "public"`, so the folder is unambiguous. `public/_headers` sets caching and security headers on the CDN.
 
 ---
 
