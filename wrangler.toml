@@ -1,0 +1,12 @@
+#:schema node_modules/wrangler/config-schema.json
+# CineAI — Cloudflare Python Worker
+# Deploy:  npx wrangler deploy
+# Dev:     npx wrangler dev worker.py
+
+name = "cineai-movie-curator"
+main = "worker.py"
+compatibility_flags = ["python_workers"]
+compatibility_date = "2025-04-01"
+
+[observability]
+enabled = true

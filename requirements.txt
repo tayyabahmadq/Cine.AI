@@ -1,0 +1,5 @@
+# CineAI Python edition — ALL core functionality is stdlib-only.
+# Nothing to install for the CLI, the local server, or the Worker.
+#
+# (The fine-tuning toolkit in the Next.js version has its own
+#  finetune/requirements.txt with torch/transformers/peft.)

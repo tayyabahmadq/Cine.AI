@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CineAI — Built To Know Your Taste</title>
+<meta name="description" content="Python + Cloudflare edition of CineAI: story-first movie recommendations with mood boards and an AI curator chat." />
+<style>
+  :root{
+    --bg:#060609; --panel:rgb(255 255 255 / 4.5%); --panel-strong:rgb(12 12 18 / 82%);
+    --border:rgb(255 255 255 / 9%); --text:#f2f2f5; --muted:#9a9aa8;
+    --red:#ff2d55; --purple:#b479ff; --gold:#f5c518;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden;
+  }
+  /* cinematic backdrop */
+  .backdrop{position:fixed; inset:0; z-index:-1; overflow:hidden}
+  .backdrop .tiles{position:absolute; inset:0; opacity:.15; filter:blur(26px); display:grid; grid-template-columns:repeat(5,1fr); gap:10px; padding:10px; animation:drift 16s ease-in-out infinite}
+  .backdrop .tiles div{border-radius:14px; transform:scale(1.3)}
+  .backdrop .vignette{position:absolute; inset:0; background:
+    radial-gradient(1100px 460px at 50% -160px, rgb(255 45 85 / 10%), transparent 70%),
+    radial-gradient(900px 420px at 88% -120px, rgb(180 121 255 / 9%), transparent 70%),
+    radial-gradient(140% 100% at 50% 50%, transparent 40%, rgb(0 0 0 / 62%) 100%)}
+  @keyframes drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+  .wrap{max-width:1180px; margin:0 auto; padding:20px 20px 60px}
+  /* header */
+  header{display:flex; align-items:center; gap:12px; padding:10px 0 22px}
+  .logo{display:grid; place-items:center; width:40px; height:40px; border-radius:12px; border:1px solid rgb(245 197 24 / 40%); background:rgb(245 197 24 / 8%); box-shadow:0 0 22px rgb(245 197 24 / 25%); font-size:19px}
+  .brand{font-size:21px; font-weight:900; letter-spacing:-.02em; background:linear-gradient(94deg,var(--gold),var(--red) 55%,var(--purple)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .tag{font-size:9px; letter-spacing:.28em; color:var(--muted); text-transform:uppercase}
+  .badge{margin-left:auto; font-size:11px; color:var(--muted); border:1px solid var(--border); background:var(--panel); border-radius:999px; padding:6px 12px}
+  .badge b{color:var(--gold)}
+  /* tabs */
+  .tabs{display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap}
+  .tab{border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:12px; padding:9px 16px; font-size:13px; font-weight:700; cursor:pointer; transition:all .25s}
+  .tab:hover{color:var(--text); border-color:rgb(255 255 255 / 25%)}
+  .tab.active{color:var(--text); border-color:rgb(255 45 85 / 45%); box-shadow:0 0 18px rgb(255 45 85 / 22%); background:rgb(255 45 85 / 12%)}
+  /* glass card */
+  .glass{background:var(--panel); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--border); border-radius:18px}
+  /* hero */
+  .hero{display:flex; gap:26px; padding:26px; margin-bottom:26px; align-items:center; position:relative; overflow:hidden}
+  .hero .wash{position:absolute; inset:0; filter:blur(46px); opacity:.4; z-index:0}
+  .hero>*{position:relative; z-index:1}
+  .hero .poster{width:170px; height:255px; border-radius:14px; flex:none; border:1px solid rgb(255 255 255 / 18%); box-shadow:0 22px 60px -18px rgba(0,0,0,.8); display:grid; place-items:center; font-size:44px; font-weight:900; color:rgb(255 255 255 / 12%); transition:transform .3s}
+  .hero .poster:hover{transform:scale(1.04)}
+  .kicker{font-size:10px; letter-spacing:.28em; text-transform:uppercase; color:var(--gold); font-weight:800}
+  .hero h1{font-size:clamp(26px,4vw,40px); font-weight:900; letter-spacing:-.02em; margin:8px 0 6px}
+  .hero h1 .match{color:var(--red); text-shadow:0 0 16px rgb(255 45 85 / 55%); font-size:.55em; margin-left:10px; vertical-align:middle}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 14px}
+  .chip{font-size:11px; border:1px solid var(--border); background:rgb(255 255 255 / 5%); border-radius:999px; padding:4px 10px}
+  .chip.purple{border-color:rgb(180 121 255 / 35%); background:rgb(180 121 255 / 10%); color:var(--purple)}
+  .hero p.reason{color:rgb(242 242 245 / 82%); font-size:14px; line-height:1.65; max-width:640px}
+  .actions{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap}
+  .btn{border-radius:12px; padding:11px 18px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid transparent; transition:all .25s}
+  .btn.gold{background:linear-gradient(94deg, #f5c518, #ffb020); color:#231a02; box-shadow:0 8px 26px rgb(245 197 24 / 30%)}
+  .btn.gold:hover{transform:translateY(-1px)}
+  .btn.ghost{background:var(--panel); border-color:var(--border); color:var(--text)}
+  .btn.ghost:hover{border-color:rgb(255 255 255 / 30%)}
+  /* moods */
+  .moods{display:flex; gap:8px; flex-wrap:wrap; padding:18px 20px; margin-bottom:22px}
+  .mood{border:1px solid var(--border); background:rgb(255 255 255 / 4%); color:var(--muted); border-radius:999px; padding:8px 15px; font-size:12.5px; font-weight:700; cursor:pointer; transition:all .25s}
+  .mood:hover{color:var(--text)}
+  .mood.active{color:var(--gold); border-color:rgb(245 197 24 / 5); background:rgb(245 197 24 / 12%); box-shadow:0 0 16px rgb(245 197 24 / 22%)}
+  /* section titles */
+  h2.sec{font-size:12px; letter-spacing:.22em; text-transform:uppercase; font-weight:900; color:var(--gold); margin:26px 0 14px}
+  h2.sec .hl{color:var(--text)}
+  /* grid */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px}
+  .card{cursor:pointer; transition:transform .28s}
+  .card:hover{transform:translateY(-5px) scale(1.03)}
+  .card .art{aspect-ratio:2/3; border-radius:13px; border:1px solid var(--border); display:grid; place-items:center; font-size:30px; font-weight:900; color:rgb(255 255 255 / 12%); position:relative; overflow:hidden; transition:box-shadow .3s, border-color .3s}
+  .card:hover .art{border-color:rgb(255 255 255 / 32%); box-shadow:0 18px 44px -10px rgb(255 45 85 / 35%)}
+  .card .pct{position:absolute; left:7px; top:7px; font-size:10px; font-weight:900; color:var(--gold); background:rgb(0 0 0 / 62%); border-radius:7px; padding:3px 6px; backdrop-filter:blur(6px)}
+  .card .meta{position:absolute; inset-inline:0; bottom:0; padding:22px 9px 8px; background:linear-gradient(transparent, rgb(0 0 0 / 88%)); font-size:11.5px; font-weight:700; line-height:1.25}
+  .card .meta small{display:block; color:var(--muted); font-weight:500; font-size:10px; margin-top:2px}
+  .card .title-line{font-size:12.5px; font-weight:700; margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .card .sub-line{font-size:10.5px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  /* search + filters */
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px}
+  .toolbar input{flex:1; min-width:220px; background:rgb(0 0 0 / 38%); border:1px solid var(--border); color:var(--text); border-radius:12px; padding:11px 15px; font-size:13px; outline:none; transition:border-color .25s}
+  .toolbar input:focus{border-color:rgb(245 197 24 / 5)}
+  select{background:rgb(0 0 0 / 38%); border:1px solid var(--border); color:var(--text); border-radius:12px; padding:11px 13px; font-size:13px; outline:none; cursor:pointer}
+  /* chat */
+  .chat{display:flex; flex-direction:column; height:min(66vh,600px); overflow:hidden}
+  .chat .log{flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px}
+  .msg{max-width:78%; white-space:pre-wrap; font-size:13.5px; line-height:1.6; border-radius:16px; padding:11px 15px; animation:pop .3s ease}
+  @keyframes pop{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+  .msg.user{align-self:flex-end; background:rgb(255 45 85 / 18%); border:1px solid rgb(255 45 85 / 32%); border-bottom-right-radius:5px}
+  .msg.bot{align-self:flex-start; background:var(--panel); border:1px solid var(--border); border-bottom-left-radius:5px}
+  .chat .form{display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--border)}
+  .chat .form input{flex:1; background:rgb(0 0 0 / 40%); border:1px solid var(--border); color:var(--text); border-radius:12px; padding:12px 15px; font-size:13.5px; outline:none}
+  .chat .form input:focus{border-color:rgb(245 197 24 / 5)}
+  .chat .form button{border-radius:12px; padding:12px 18px; font-weight:800; font-size:13px; border:none; cursor:pointer; background:linear-gradient(94deg,#f5c518,#ffb020); color:#231a02}
+  .sugg{display:flex; gap:8px; flex-wrap:wrap; padding:0 16px 12px}
+  .sugg button{border:1px solid var(--border); background:rgb(255 255 255 / 4%); color:var(--muted); font-size:11.5px; border-radius:999px; padding:6px 12px; cursor:pointer; transition:all .25s}
+  .sugg button:hover{color:var(--gold); border-color:rgb(245 197 24 / 45%)}
+  .typing{display:inline-flex; gap:5px; padding:4px 2px}
+  .typing i{width:6px; height:6px; border-radius:99px; background:var(--gold); animation:blink 1s infinite; animation-delay:calc(var(--i)*.18s)}
+  @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+  footer{margin-top:46px; text-align:center; color:var(--muted); font-size:11px; border-top:1px solid var(--border); padding-top:18px}
+  footer .b{font-weight:900; background:linear-gradient(94deg,var(--gold),var(--red)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:40px 0}
+  .spin{display:inline-block; animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:640px){ .hero{flex-direction:column; text-align:center} .hero .chips,.hero .actions{justify-content:center} .hero p.reason{margin:0 auto} }
+</style>
+</head>
+<body>
+<div class="backdrop"><div class="tiles" id="tiles"></div><div class="vignette"></div></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">🎬</div>
+    <div>
+      <div class="brand">CineAI</div>
+      <div class="tag">Built to know your taste</div>
+    </div>
+    <div class="badge">Python + Cloudflare edition · <b id="count">…</b> titles</div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="discover">Discover</button>
+    <button class="tab" data-tab="mood">Mood Board</button>
+    <button class="tab" data-tab="chat">AI Curator</button>
+  </div>
+
+  <!-- DISCOVER -->
+  <section id="view-discover">
+    <div class="glass hero" id="hero"></div>
+    <h2 class="sec">Because you search, we find — pick a title you loved</h2>
+    <div class="toolbar">
+      <input id="seedInput" placeholder="Type a movie you loved — e.g. Interstellar — and press Enter" />
+      <button class="btn gold" id="seedGo">Find similar</button>
+    </div>
+    <div class="grid" id="recGrid"></div>
+
+    <h2 class="sec">Browse the <span class="hl">archive</span></h2>
+    <div class="toolbar">
+      <input id="searchInput" placeholder="Search titles, themes, directors…" />
+      <select id="genreSel"><option value="">All genres</option></select>
+      <select id="typeSel">
+        <option value="">Movies + Series</option>
+        <option value="movie">Movies</option>
+        <option value="series">Series</option>
+      </select>
+    </div>
+    <div class="grid" id="browseGrid"></div>
+  </section>
+
+  <!-- MOOD -->
+  <section id="view-mood" hidden>
+    <div class="glass moods" id="moodRow"></div>
+    <div class="grid" id="moodGrid"></div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="view-chat" hidden>
+    <div class="glass chat">
+      <div class="log" id="chatLog">
+        <div class="msg bot">Hey! I'm CineAI, your movie curator. Ask me what a movie is about, what to watch after it, or what fits your mood tonight. 🎬</div>
+      </div>
+      <div class="sugg">
+        <button>What is Severance about?</button>
+        <button>Movies like Interstellar</button>
+        <button>Something for a dark night</button>
+        <button>Best Sci-Fi titles</button>
+      </div>
+      <div class="form">
+        <input id="chatInput" placeholder="Ask your curator…" />
+        <button id="chatSend">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="b">CineAI</span> — Watch What You Love · Built To Know Your Taste<br/>
+    Story-first recommendations · Python engine + Cloudflare Workers
+  </footer>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const MOODS = ["Dark","Happy","Chill","Thriller","Mind-Bending","Emotional","Romantic","Epic","Nostalgic","Gritty","Wholesome","Mysterious"];
+const EMOJI = {Dark:"🌙",Happy:"☀️",Chill:"🛋️",Thriller:"⚡","Mind-Bending":"🌀",Emotional:"💔",Romantic:"🌹",Epic:"🏛️",Nostalgic:"📼",Gritty:"🚬",Wholesome:"🧸",Mysterious:"🔍"};
+let catalog = [], genres = new Set();
+
+const hue = (s) => [...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0);
+const art = (m, big=false) => {
+  const h = hue(m.id), initials = m.title.replace(/[^A-Za-z0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+  return `<div class="art" style="background:linear-gradient(155deg,hsl(${h} 65% 26%),hsl(${(h+38)%360} 55% 15%) 48%,hsl(${(h+300)%360} 60% 10%))">
+    <span style="font-size:${big?44:30}px">${initials}</span>
+    <div class="meta">${m.title}<small>${m.year} · ${m.genres[0]}${m.type==="series"?" · Series":""}</small></div>
+  </div>`;
+};
+const card = (m, pct, reason) => `<div class="card" data-title="${m.title}">
+  <div style="position:relative">${art(m)}${pct?`<span class="pct">${pct}%</span>`:""}</div>
+  <div class="title-line">${m.title}</div>
+  <div class="sub-line">${reason || m.genres.join(" · ") + " · " + m.rating.toFixed(1) + "★"}</div>
+</div>`;
+
+function tiles(){
+  const step = Math.max(1, Math.floor(catalog.length/15));
+  $("#tiles").innerHTML = catalog.filter((_,i)=>i%step===0).slice(0,15).map(m=>{
+    const h = hue(m.id);
+    return `<div style="background:linear-gradient(155deg,hsl(${h} 62% 30%),hsl(${(h+40)%360} 55% 14%)); aspect-ratio:2/3"></div>`;
+  }).join("");
+}
+
+async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+
+async function loadHero(){
+  const d = await api("/api/recommend", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({limit:1})});
+  const r = d.recommendations?.[0]; if(!r) return;
+  const m = r.movie, h = hue(m.id);
+  $("#hero").innerHTML = `
+    <div class="wash" style="background:radial-gradient(60% 120% at 20% 20%, hsl(${h} 80% 55% / 45%), transparent 70%)"></div>
+    <div class="poster" style="background:linear-gradient(155deg,hsl(${h} 65% 30%),hsl(${(h+300)%360} 60% 12%))">${m.title.slice(0,2).toUpperCase()}</div>
+    <div>
+      <div class="kicker">Tonight's AI Pick</div>
+      <h1>${m.title}<span class="match">${r.matchPct}% match</span></h1>
+      <div class="chips">${m.genres.map(g=>`<span class="chip">${g}</span>`).join("")}${m.mood.slice(0,2).map(x=>`<span class="chip purple">${x}</span>`).join("")}<span class="chip">${m.type==="series"?m.runtime+"min/ep":m.runtime+"min"} · ${m.rating.toFixed(1)}★</span></div>
+      <p class="reason">${m.plot}</p>
+      <div class="actions">
+        <button class="btn gold" onclick="findSimilar('${m.title.replace(/'/g,"\\'")}')">Find similar</button>
+        <button class="btn ghost" onclick="ask('What is ${m.title.replace(/'/g,"\\'")} about?')">Ask the curator</button>
+      </div>
+    </div>`;
+}
+
+async function loadBrowse(){
+  const genre = $("#genreSel").value, type = $("#typeSel").value, q = $("#searchInput").value.trim();
+  const params = new URLSearchParams(); if(genre) params.set("genre",genre); if(type) params.set("type",type); if(q) params.set("q",q);
+  const d = await api("/api/movies?"+params.toString());
+  $("#browseGrid").innerHTML = d.movies.length ? d.movies.map(m=>card(m)).join("") : `<div class="empty">Nothing matches that filter.</div>`;
+}
+
+async function findSimilar(title){
+  const d = await api("/api/recommend", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({title, limit:10})});
+  const grid = $("#recGrid");
+  if(d.error || !d.recommendations){ grid.innerHTML = `<div class="empty">${d.error || "Not found in the catalog."}</div>`; return; }
+  grid.innerHTML = d.recommendations.map(r=>card(r.movie, r.matchPct, r.reasons?.[0])).join("");
+  grid.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+let moodSel = "Dark";
+async function loadMood(){
+  $("#moodRow").innerHTML = MOODS.map(m=>`<button class="mood ${m===moodSel?"active":""}" data-mood="${m}">${EMOJI[m]} ${m}</button>`).join("");
+  document.querySelectorAll(".mood").forEach(b=>b.onclick=()=>{moodSel=b.dataset.mood; loadMood();});
+  const d = await api("/api/recommend", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({mood:moodSel, limit:12})});
+  $("#moodGrid").innerHTML = (d.recommendations||[]).map(r=>card(r.movie, r.matchPct, r.reasons?.[0])).join("");
+}
+
+function pushMsg(role, text){
+  const el = document.createElement("div");
+  el.className = "msg "+role; el.textContent = text;
+  $("#chatLog").appendChild(el);
+  $("#chatLog").scrollTop = 1e9;
+  return el;
+}
+async function sendChat(q){
+  if(!q.trim()) return;
+  pushMsg("user", q);
+  const t = pushMsg("bot", ""); t.innerHTML = `<span class="typing"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i></span>`;
+  const d = await api("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({message:q})});
+  t.textContent = d.reply || d.error || "…";
+}
+function ask(q){ document.querySelector('[data-tab="chat"]').click(); sendChat(q); }
+
+/* wiring */
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x===t));
+  ["discover","mood","chat"].forEach(v=>$("#view-"+v).hidden = v!==t.dataset.tab);
+});
+$("#seedGo").onclick = ()=>findSimilar($("#seedInput").value.trim());
+$("#seedInput").addEventListener("keydown", e=>{ if(e.key==="Enter") findSimilar(e.target.value.trim()); });
+$("#searchInput").addEventListener("input", ()=>loadBrowse());
+$("#genreSel").onchange = ()=>loadBrowse();
+$("#typeSel").onchange = ()=>loadBrowse();
+document.addEventListener("click", e=>{
+  const c = e.target.closest(".card"); if(!c) return;
+  findSimilar(c.dataset.title);
+});
+$("#chatSend").onclick = ()=>{ sendChat($("#chatInput").value); $("#chatInput").value=""; };
+$("#chatInput").addEventListener("keydown", e=>{ if(e.key==="Enter"){ sendChat(e.target.value); e.target.value=""; }});
+document.querySelectorAll(".sugg button").forEach(b=>b.onclick=()=>sendChat(b.textContent));
+
+(async function init(){
+  const d = await api("/api/movies");
+  catalog = d.movies; $("#count").textContent = catalog.length;
+  catalog.forEach(m=>m.genres.forEach(g=>genres.add(g)));
+  $("#genreSel").innerHTML = `<option value="">All genres</option>` + [...genres].sort().map(g=>`<option>${g}</option>`).join("");
+  tiles(); await Promise.all([loadHero(), loadBrowse(), loadMood()]);
+})();
+</script>
+</body>
+</html>
