@@ -1,12 +1,3 @@
-# Cine AI — Cloudflare Pages (static site, no Worker, no server)
-# Deploy:  npx wrangler pages deploy public --project-name cine-ai
-# Preview: cd public && python -m http.server 8080
-
 name = "cine-ai"
 pages_build_output_dir = "public"
 compatibility_date = "2026-12-08"
-
-# Static output only — artifacts are committed, so no build command is needed.
-
-[observability]
-enabled = true
