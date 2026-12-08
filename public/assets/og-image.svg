@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <title>Cine AI — Watch what you love, understand why</title>
+  <rect width="1200" height="630" fill="#02060a"/>
+  <circle cx="1010" cy="100" r="330" fill="none" stroke="#00e5ff" stroke-opacity="0.16" stroke-width="3"/>
+  <circle cx="1010" cy="100" r="230" fill="none" stroke="#00e5ff" stroke-opacity="0.25" stroke-width="2"/>
+  <circle cx="150" cy="600" r="280" fill="none" stroke="#22d3ee" stroke-opacity="0.12" stroke-width="3"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#00e5ff"/>
+  <text x="88" y="130" fill="#00e5ff" font-size="28" font-family="ui-monospace,monospace" letter-spacing="9">CINE AI / RECOMMENDER LAB</text>
+  <text x="84" y="270" fill="#f2fbff" font-size="92" font-family="Inter,Arial,sans-serif" font-weight="800">Watch what you love.</text>
+  <text x="84" y="375" fill="#00e5ff" font-size="92" font-family="Inter,Arial,sans-serif" font-weight="800">Understand why.</text>
+  <text x="88" y="465" fill="#a9c3cf" font-size="30" font-family="Inter,Arial,sans-serif">Cosine similarity · latent taste vectors · rating distributions</text>
+  <text x="88" y="560" fill="#00e5ff" font-size="24" font-family="ui-monospace,monospace">166 TITLES  ·  ZERO SIGN-UP  ·  STATIC EDGE SITE</text>
+</svg>

@@ -1,12 +1,12 @@
-#:schema node_modules/wrangler/config-schema.json
-# CineAI — Cloudflare Python Worker
-# Deploy:  npx wrangler deploy
-# Dev:     npx wrangler dev worker.py
+# Cine AI — Cloudflare Pages (static site, no Worker, no server)
+# Deploy:  npx wrangler pages deploy public --project-name cine-ai
+# Preview: cd public && python -m http.server 8080
 
-name = "cineai-movie-curator"
-main = "worker.py"
-compatibility_flags = ["python_workers"]
-compatibility_date = "2025-04-01"
+name = "cine-ai"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-08"
+
+# Static output only — artifacts are committed, so no build command is needed.
 
 [observability]
 enabled = true

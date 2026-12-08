@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cine-ai.pages.dev/sitemap.xml

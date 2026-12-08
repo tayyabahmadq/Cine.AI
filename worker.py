@@ -1,4 +1,8 @@
 """
+LEGACY v1 REFERENCE — not used by the deployed Cine AI site.
+The live project is a static Cloudflare Pages site in public/; this Worker is
+kept only to document the original edge-API edition. See README.md.
+
 CineAI - Cloudflare Worker (Python).
 
 Deploys the whole experience to the edge with Cloudflare's Python Workers:
